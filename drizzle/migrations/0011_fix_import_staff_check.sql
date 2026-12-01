@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.import_sales_excel(jsonb)'::regprocedure) INTO definition; definition := replace(definition, 'public.is_staff()', 'public.is_staff(auth.uid())'); EXECUTE definition; END $$;

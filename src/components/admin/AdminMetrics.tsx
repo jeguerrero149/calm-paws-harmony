@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { bogotaDay, periodBounds, summarizeInteractions, type MetricGroup, type MetricRow } from '@/lib/metrics';
+import { bogotaDay, periodBounds, summarizeInteractions, type MetricGroup, type MetricRow, summarizeSales, type SalesRow } from '@/lib/metrics';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -71,7 +71,26 @@ export default function AdminMetrics() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['crm-metrics', bounds?.start, bounds?.end],
     enabled: Boolean(bounds),
-    queryFn: () => loadRows(bounds!.start, bounds!.end).then(summarizeInteractions),
+    queryFn: () => {
+      if (!bounds) throw new Error('Periodo inválido');
+      return loadRows(bounds.start, bounds.end).then(summarizeInteractions);
+    },
+  });
+  const salesQuery = useQuery({
+    queryKey: ['global-sales', bounds?.start, bounds?.end], enabled: Boolean(bounds),
+    queryFn: async () => {
+      if (!bounds) throw new Error('Periodo inválido');
+      const rows: SalesRow[] = [];
+      for (let offset = 0; ; offset += BATCH) {
+        const { data, error } = await supabase.from('orders')
+          .select('id, total, status, order_items(product_id, quantity, price, products(title))')
+          .gte('created_at', bounds.start).lt('created_at', bounds.end)
+          .order('created_at').order('id').range(offset, offset + BATCH - 1);
+        if (error) throw error;
+        rows.push(...((data ?? []) as SalesRow[]));
+        if (!data || data.length < BATCH) return summarizeSales(rows);
+      }
+    },
   });
   const presets = [
     { label: 'Hoy', from: bogotaDay() },
@@ -81,8 +100,8 @@ export default function AdminMetrics() {
   ];
 
   return (
-    <section className="space-y-6 text-foreground" aria-label="Métricas de gestiones">
-      <h2 className="font-display text-2xl font-bold">Métricas de gestiones</h2>
+    <section className="space-y-6 text-foreground" aria-label="Métricas">
+      <h2 className="font-display text-2xl font-bold">Métricas</h2>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-2">
           <label htmlFor="metrics-from" className="text-sm font-bold">Desde</label>
@@ -100,6 +119,25 @@ export default function AdminMetrics() {
         </div>
       </div>
 
+      {bounds && <section aria-label="Ventas del periodo" className="space-y-4 border-y-2 border-border py-6">
+        <h3 className="font-display text-xl">Ventas del periodo</h3>
+        {salesQuery.isLoading ? <p role="status">Cargando ventas…</p>
+          : salesQuery.isError ? <div role="alert"><p>No se pudieron cargar las ventas.</p><Button variant="outline" onClick={() => salesQuery.refetch()}>Reintentar ventas</Button></div>
+          : salesQuery.data && <>
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: 'Ventas totales', value: salesQuery.data.count },
+                { label: 'Valor de pedidos', value: money(salesQuery.data.revenue) },
+                { label: 'Ticket promedio', value: money(salesQuery.data.average) },
+                { label: 'Canceladas', value: salesQuery.data.statuses.find(item => item.status === 'cancelled')?.count ?? 0 },
+              ].map(item => <div key={item.label} className="rounded-md border-2 border-foreground bg-card p-4"><dt className="text-sm text-muted-foreground">{item.label}</dt><dd className="break-words font-display text-3xl tabular-nums">{item.value}</dd></div>)}
+            </dl>
+            <p className="text-sm text-muted-foreground">Incluye pedidos pendientes y completados, con o sin gestión; excluye cancelados del valor. No equivale a pagos recibidos.</p>
+            <div className="flex flex-wrap gap-4 text-sm">{salesQuery.data.statuses.map(item => <span key={item.status}>{({ pending: 'Pendientes', completed: 'Completadas', cancelled: 'Canceladas', paid: 'Pagadas', shipped: 'Despachadas' } as Record<string, string>)[item.status] ?? item.status}: <strong>{item.count}</strong></span>)}</div>
+            {salesQuery.data.products.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-left"><th className="py-2">Producto</th><th className="px-3 text-right">Unidades</th><th className="text-right">Valor</th></tr></thead><tbody>{salesQuery.data.products.map(item => <tr key={item.id} className="border-b border-border"><td className="py-2">{item.title}</td><td className="px-3 text-right">{item.units}</td><td className="text-right">{money(item.amount)}</td></tr>)}</tbody></table></div>}
+          </>}
+      </section>}
+      <h3 className="font-display text-xl">Efectividad de gestiones</h3>
       {!bounds ? <p role="alert" className="text-sm text-destructive">Elige un periodo válido: la fecha inicial no puede ser posterior a la final.</p>
         : isLoading ? <p role="status" className="flex items-center gap-2 py-8 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Calculando métricas…</p>
           : isError || !data ? <div role="alert" className="space-y-3"><p>No se pudieron cargar las métricas.</p><Button variant="outline" onClick={() => refetch()}>Reintentar</Button></div>
@@ -109,7 +147,7 @@ export default function AdminMetrics() {
                   {[
                     { label: 'Gestiones', value: data.total, hint: 'Registradas en el periodo' },
                     { label: 'Conversión', value: percent(data.rate), hint: `${data.withSale} gestiones con venta` },
-                    { label: 'Ventas', value: data.sales, hint: 'Cada venta se cuenta una vez' },
+                    { label: 'Ventas vinculadas', value: data.sales, hint: 'Cada venta se cuenta una vez' },
                     { label: 'Valor vendido', value: money(data.revenue), hint: 'Sin ventas canceladas' },
                   ].map(card => (
                     <div key={card.label} className="rounded-xl border-2 border-foreground p-4">

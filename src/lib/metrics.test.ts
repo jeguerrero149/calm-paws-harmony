@@ -50,3 +50,17 @@ describe('métricas de gestiones', () => {
     expect(periodBounds('', '2026-11-01')).toBeNull();
   });
 });
+
+describe('ventas globales', () => {
+  it('cuenta las ventas sin gestiones y no duplica ventas ni incluye canceladas en el valor', async () => {
+    const { summarizeSales } = await import('./metrics');
+    const first = { id: '1', total: 139900, status: 'completed', order_items: [{ product_id: 'p1', quantity: 2, price: 69950, products: { title: 'Snack' } }] };
+    const result = summarizeSales([first, first, { id: '2', total: 69900, status: 'pending', order_items: [] }, { id: '3', total: 69900, status: 'cancelled', order_items: [] }]);
+    expect(result).toMatchObject({ count: 2, orders: 3, revenue: 209800, average: 104900 });
+    expect(result.products[0]).toMatchObject({ units: 2, amount: 139900 });
+  });
+  it('mantiene ventas vacías sin división por cero', async () => {
+    const { summarizeSales } = await import('./metrics');
+    expect(summarizeSales([])).toMatchObject({ count: 0, revenue: 0, average: 0 });
+  });
+});

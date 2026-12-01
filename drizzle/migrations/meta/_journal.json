@@ -71,6 +71,20 @@
       "when": 1796094367296,
       "tag": "0009_client_follow_up_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796096996269,
+      "tag": "0010_import_sales_excel",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796097239402,
+      "tag": "0011_fix_import_staff_check",
+      "breakpoints": true
     }
   ]
 }

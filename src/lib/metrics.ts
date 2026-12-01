@@ -64,3 +64,26 @@ export function summarizeInteractions(rows: MetricRow[]) {
     byOutcome: group(rows, row => row.outcome, row => interactionOutcomes[row.outcome as keyof typeof interactionOutcomes] ?? row.outcome),
   };
 }
+
+export type SalesRow = {
+  id: string; total: number; status: string;
+  order_items: { product_id: string; quantity: number; price: number; products: { title: string } | null }[];
+};
+
+export function summarizeSales(rows: SalesRow[]) {
+  const unique = [...new Map(rows.map(row => [row.id, row])).values()];
+  const valid = unique.filter(row => row.status !== 'cancelled');
+  const revenue = valid.reduce((sum, row) => sum + Number(row.total), 0);
+  const products = new Map<string, { id: string; title: string; units: number; amount: number }>();
+  for (const row of valid) for (const item of row.order_items) {
+    const product = products.get(item.product_id) ?? { id: item.product_id, title: item.products?.title ?? 'Producto', units: 0, amount: 0 };
+    product.units += item.quantity;
+    product.amount += item.quantity * Number(item.price);
+    products.set(item.product_id, product);
+  }
+  return {
+    count: valid.length, orders: unique.length, revenue, average: valid.length ? revenue / valid.length : 0,
+    statuses: [...new Set(unique.map(row => row.status))].map(status => ({ status, count: unique.filter(row => row.status === status).length })),
+    products: [...products.values()].sort((a, b) => b.units - a.units),
+  };
+}

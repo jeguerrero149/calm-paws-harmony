@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import FilLogo from '@/components/FilLogo';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Package, MessageSquare, LogOut, Mail, Lock, ArrowRight, Users, ShoppingCart, UserCog } from 'lucide-react';
@@ -23,7 +25,15 @@ const passwordSchema = z.string().min(6, 'La contraseña debe tener al menos 6 c
 const Admin = () => {
   const { toast } = useToast();
   const { user, isAdmin, isStaff, loading, signIn, signOut } = useAuth();
-  const [selectedTab, setActiveTab] = useState<Tab>('products');
+  const [params, setParams] = useSearchParams();
+  const allowedTabs: Tab[] = ['agenda', 'clients', 'sales', 'metrics', 'products', 'contacts', 'team'];
+  const requestedTab = params.get('tab');
+  const selectedTab: Tab = allowedTabs.includes(requestedTab as Tab) ? requestedTab as Tab : 'agenda';
+  const setActiveTab = (tab: Tab) => setParams(previous => {
+    const next = new URLSearchParams(previous);
+    next.set('tab', tab);
+    return next;
+  });
   // Advisers reach clients, sales and follow-ups; the database enforces team access.
   const activeTab: Tab = isAdmin || selectedTab === 'sales' || selectedTab === 'agenda' ? selectedTab : 'clients';
   const [newPassword, setNewPassword] = useState('');
@@ -248,103 +258,45 @@ const Admin = () => {
     );
   }
 
-  // Admin dashboard
+  const navigation = [
+    { tab: 'agenda' as const, label: 'Agenda', icon: CalendarClock, staff: true },
+    { tab: 'clients' as const, label: 'Clientes', icon: Users, staff: true },
+    { tab: 'sales' as const, label: 'Ventas', icon: ShoppingCart, staff: true },
+    { tab: 'metrics' as const, label: 'Métricas', icon: BarChart3, staff: false },
+    { tab: 'products' as const, label: 'Productos', icon: Package, staff: false },
+    { tab: 'contacts' as const, label: 'Formulario', icon: MessageSquare, staff: false },
+    { tab: 'team' as const, label: 'Equipo', icon: UserCog, staff: false },
+  ];
   return (
-    <div className="min-h-screen pt-20 pb-16 bg-gray-50 dark:bg-gray-900">
-      <div className="container mx-auto px-4 sm:px-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-          <div>
-            <h1 className="font-display text-3xl font-bold">Panel de Administración</h1>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
-              Conectado como: {user.email}
-            </p>
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b-4 border-foreground bg-card">
+        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-6">
+          <div className="flex items-center gap-4">
+            <FilLogo variant="positivo" className="text-4xl" />
+            <div className="border-l-2 border-border pl-4">
+              <h1 className="font-display text-2xl">Equipo FIL</h1>
+              <p className="text-xs text-muted-foreground">{isAdmin ? 'Administrador' : 'Asesor comercial'}</p>
+            </div>
           </div>
-          <button
-            onClick={handleSignOut}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-200 dark:bg-gray-800 rounded-xl hover:bg-gray-300 dark:hover:bg-gray-700 transition-colors"
-          >
-            <LogOut className="w-4 h-4" />
-            Cerrar sesión
-          </button>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <p className="max-w-full break-all text-xs text-muted-foreground">{user.email}</p>
+            <Button variant="outline" onClick={handleSignOut}><LogOut className="h-4 w-4" />Cerrar sesión</Button>
+          </div>
         </div>
-
-        {/* Tabs */}
-        <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-          <Button
-            variant={activeTab === 'agenda' ? 'secondary' : 'outline'}
-            className="h-auto border-2 border-secondary px-6 py-3"
-            onClick={() => setActiveTab('agenda')}
-          ><CalendarClock className="h-5 w-5" />Agenda</Button>
-          {isAdmin && <button
-            onClick={() => setActiveTab('products')}
-            className={cn(
-              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
-              activeTab === 'products'
-                ? "bg-pelambre-magenta text-pelambre-violet shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
-            )}
-          >
-            <Package className="w-5 h-5" />
-            Productos
-          </button>}
-          <button
-            onClick={() => setActiveTab('clients')}
-            className={cn(
-              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
-              activeTab === 'clients'
-                ? "bg-pelambre-lemon text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
-            )}
-          >
-            <Users className="w-5 h-5" />
-            Clientes
-          </button>
-          <button
-            onClick={() => setActiveTab('sales')}
-            className={cn(
-              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
-              activeTab === 'sales'
-                ? "bg-pelambre-bittersweet text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
-            )}
-          >
-            <ShoppingCart className="w-5 h-5" />
-            Ventas
-          </button>
-          {isAdmin && <button
-            onClick={() => setActiveTab('contacts')}
-            className={cn(
-              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
-              activeTab === 'contacts'
-                ? "bg-pelambre-indigo text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
-            )}
-          >
-            <MessageSquare className="w-5 h-5" />
-            Formulario
-          </button>}
-          {isAdmin && <button
-            onClick={() => setActiveTab('team')}
-            className={cn(
-              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
-              activeTab === 'team'
-                ? "bg-pelambre-violet text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
-                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
-            )}
-          >
-            <UserCog className="w-5 h-5" />
-            Equipo
-          </button>}
-          {isAdmin && <Button
-            variant={activeTab === 'metrics' ? 'secondary' : 'outline'}
-            className="h-auto border-2 border-secondary px-6 py-3"
-            onClick={() => setActiveTab('metrics')}
-          ><BarChart3 className="h-5 w-5" />Métricas</Button>}
-        </div>
-
-        {/* Content */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] p-6">
+      </header>
+      <div className="mx-auto grid max-w-screen-2xl lg:grid-cols-[200px_minmax(0,1fr)]">
+        <nav aria-label="Administración" className="border-b-2 border-border bg-card p-3 lg:min-h-[calc(100vh-110px)] lg:border-b-0 lg:border-r-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
+            {navigation.filter(item => isAdmin || item.staff).map(({ tab, label, icon: Icon }) => (
+              <Button key={tab} variant={activeTab === tab ? 'secondary' : 'ghost'}
+                aria-current={activeTab === tab ? 'page' : undefined}
+                className="h-11 justify-start rounded-md px-3" onClick={() => setActiveTab(tab)}>
+                <Icon className="h-4 w-4 shrink-0" />{label}
+              </Button>
+            ))}
+          </div>
+        </nav>
+        <div className="min-w-0 p-4 sm:p-6 lg:p-8">
           {activeTab === 'products' && <AdminProducts />}
           {activeTab === 'clients' && <AdminClients canDelete={isAdmin} />}
           {activeTab === 'sales' && <AdminSales canDelete={isAdmin} />}

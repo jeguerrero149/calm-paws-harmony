@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus, Search, X, ShoppingCart, ChevronDown, ChevronUp, Upload, FileText, Image, Trash2 } from 'lucide-react';
+import SalesImport from './SalesImport';
+import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/hooks/useSupabaseProducts';
 
 interface Client {
@@ -48,6 +50,7 @@ interface Order {
   customer_department: string | null;
   customer_document: string | null;
   source: string;
+  import_reference: string | null;
   items: { product_id: string; quantity: number; price: number; dog_id: string | null }[];
 }
 
@@ -119,30 +122,28 @@ const AdminSales = ({ canDelete = false }: { canDelete?: boolean }) => {
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const fetchData = async () => {
-    setIsLoading(true);
+  const fetchData = async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
     try {
-      const [ordersRes, clientsRes, productsRes, orderItemsRes, dogsRes] = await Promise.all([
-        supabase.from('orders').select('*').order('created_at', { ascending: false }),
-        supabase.from('clients').select('id, full_name, phone'),
-        supabase.from('products').select('id, title, price, currency'),
-        supabase.from('order_items').select('*'),
-        supabase.from('client_dogs').select('id, client_id, name, weight')
+      async function allRows<T>(request: (start: number, end: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+        const rows: T[] = [];
+        for (let start = 0; ; start += 500) {
+          const response = await request(start, start + 499);
+          if (response.error) throw response.error;
+          rows.push(...(response.data ?? []));
+          if (!response.data || response.data.length < 500) return rows;
+        }
+      }
+      const [loadedOrders, loadedClients, loadedProducts, loadedDogs] = await Promise.all([
+        allRows((start, end) => supabase.from('orders').select('*, order_items(product_id, quantity, price, dog_id)').order('created_at', { ascending: false }).order('id').range(start, end)),
+        allRows((start, end) => supabase.from('clients').select('id, full_name, phone').order('id').range(start, end)),
+        allRows((start, end) => supabase.from('products').select('id, title, price, currency').order('id').range(start, end)),
+        allRows((start, end) => supabase.from('client_dogs').select('id, client_id, name, weight').order('id').range(start, end)),
       ]);
-
-      if (ordersRes.error) throw ordersRes.error;
-      if (clientsRes.error) throw clientsRes.error;
-      if (productsRes.error) throw productsRes.error;
-
-      const ordersWithItems = (ordersRes.data || []).map(order => ({
-        ...order,
-        items: (orderItemsRes.data || []).filter(item => item.order_id === order.id)
-      }));
-
-      setOrders(ordersWithItems);
-      setClients(clientsRes.data || []);
-      setProducts(productsRes.data || []);
-      setDogs(dogsRes.data || []);
+      setOrders(loadedOrders.map(order => ({ ...order, items: order.order_items ?? [] })));
+      setClients(loadedClients);
+      setProducts(loadedProducts);
+      setDogs(loadedDogs);
     } catch (error: any) {
       toast({
         title: 'Error',
@@ -369,7 +370,7 @@ const AdminSales = ({ canDelete = false }: { canDelete?: boolean }) => {
   const filteredOrders = orders.filter(order => {
     if (statusFilter !== 'all' && order.status !== statusFilter) return false;
     if (!normalizedSearch) return true;
-    return [getClientName(order), order.customer_phone, order.customer_document, order.id.slice(0, 8)]
+    return [getClientName(order), order.customer_phone, order.customer_document, order.import_reference, order.id.slice(0, 8)]
       .some(v => (v || '').toLowerCase().includes(normalizedSearch));
   });
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
@@ -386,15 +387,12 @@ const AdminSales = ({ canDelete = false }: { canDelete?: boolean }) => {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold">Ventas ({orders.length})</h2>
-        <button
-          onClick={() => { resetForm(); setShowModal(true); }}
-          className="flex items-center gap-2 px-4 py-2 bg-pelambre-lemon text-black font-bold rounded-xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] transition-all"
-        >
-          <Plus className="w-5 h-5" />
-          Nueva Venta
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <SalesImport products={products} clients={clients} references={orders.flatMap(order => order.import_reference ? [order.import_reference] : [])} onSaved={() => fetchData(false)} />
+          <Button variant="secondary" onClick={() => { resetForm(); setShowModal(true); }}><Plus className="h-4 w-4" />Nueva Venta</Button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
@@ -480,7 +478,8 @@ const AdminSales = ({ canDelete = false }: { canDelete?: boolean }) => {
                           ['Email', order.customer_email],
                           ['Dirección', order.customer_address],
                           ['Ciudad', [order.customer_city, order.customer_department].filter(Boolean).join(', ')],
-                          ['Origen', order.source === 'web' ? 'Tienda web' : 'Venta manual'],
+                          ['Origen', order.source === 'excel' ? 'Excel' : order.source === 'web' ? 'Tienda web' : 'Venta manual'],
+                          ['Referencia', order.import_reference],
                         ].map(([label, value]) => (
                           <div key={label} className="flex gap-2">
                             <dt className="text-gray-500 w-24 shrink-0">{label}:</dt>

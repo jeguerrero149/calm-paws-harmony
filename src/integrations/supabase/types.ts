@@ -264,6 +264,7 @@ export type Database = {
           customer_name: string | null
           customer_phone: string
           id: string
+          import_reference: string | null
           notes: string | null
           receipt_url: string | null
           source: string
@@ -282,6 +283,7 @@ export type Database = {
           customer_name?: string | null
           customer_phone: string
           id?: string
+          import_reference?: string | null
           notes?: string | null
           receipt_url?: string | null
           source?: string
@@ -300,6 +302,7 @@ export type Database = {
           customer_name?: string | null
           customer_phone?: string
           id?: string
+          import_reference?: string | null
           notes?: string | null
           receipt_url?: string | null
           source?: string
@@ -492,6 +495,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_sales_excel: { Args: { payload: Json }; Returns: Json }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       manage_client_follow_up: {
         Args: { _complete?: boolean; _due_at?: string; _interaction_id: string }

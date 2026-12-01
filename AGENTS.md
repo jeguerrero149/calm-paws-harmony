@@ -9,3 +9,7 @@
 - Team membership is changed only through the `team` edge function (admin-verified, service role); the browser never writes `user_roles`, which prevents privilege escalation.
 - Follow-ups keep their current deadline and completion on the interaction separately from its original date; staff use a narrowly scoped RPC to manage shared pending follow-ups without changing historical notes or authors. Agenda day boundaries use America/Bogota, and the agenda reuses the existing client sheet and interaction form to avoid divergent workflows.
 - CRM metrics are aggregated in `src/lib/metrics.ts` from interactions in a Bogota-day period; a sale and its amount count once overall while appearing in every channel/adviser that touched it, so the rule is unit-tested without a database function.
+
+- Render the public storefront chrome only outside admin paths, and keep admin sections in URL search parameters so browser back and reload preserve context.
+- Aggregate global order metrics separately from interaction metrics using Bogota sale-date bounds, including orders without interactions and excluding cancelled orders from value and units.
+- Parse Excel/CSV locally with ExcelJS/PapaParse; persist imports through an invoker-rights transactional RPC with a unique source reference so retries never duplicate orders or leave partial clients/items.
