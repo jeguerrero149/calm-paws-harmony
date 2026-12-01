@@ -5,6 +5,7 @@ import { Loader2, Plus, Pencil, Trash2, Dog, ChevronDown, ChevronUp, X } from 'l
 import { cn } from '@/lib/utils';
 import { estimateConsumption } from '@/lib/consumption';
 import { formatPrice } from '@/hooks/useSupabaseProducts';
+import ClientInteractions from './ClientInteractions';
 
 interface HistoryOrder {
   id: string;
@@ -491,6 +492,7 @@ const AdminClients = () => {
                       </div>
                     );
                   })()}
+                  <ClientInteractions clientId={client.id} clientName={client.full_name} orders={history} />
                 </div>
               )}
             </div>

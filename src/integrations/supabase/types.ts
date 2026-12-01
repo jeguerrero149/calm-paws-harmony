@@ -52,6 +52,63 @@ export type Database = {
           },
         ]
       }
+      client_interactions: {
+        Row: {
+          author_email: string
+          channel: string
+          client_id: string
+          created_at: string
+          created_by: string
+          id: string
+          next_follow_up_at: string | null
+          notes: string
+          occurred_at: string
+          order_id: string | null
+          outcome: string
+        }
+        Insert: {
+          author_email: string
+          channel: string
+          client_id: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          next_follow_up_at?: string | null
+          notes?: string
+          occurred_at?: string
+          order_id?: string | null
+          outcome: string
+        }
+        Update: {
+          author_email?: string
+          channel?: string
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          next_follow_up_at?: string | null
+          notes?: string
+          occurred_at?: string
+          order_id?: string | null
+          outcome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_interactions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_interactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
           address: string | null

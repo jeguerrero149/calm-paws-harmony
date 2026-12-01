@@ -36,6 +36,13 @@
       "when": 1794275677922,
       "tag": "0004_catalog_four_presentations",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796092756341,
+      "tag": "0005_create_client_interactions",
+      "breakpoints": true
     }
   ]
 }
