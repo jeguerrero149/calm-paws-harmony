@@ -12,9 +12,10 @@ import AdminSales from '@/components/admin/AdminSales';
 import AdminTeam from '@/components/admin/AdminTeam';
 import AdminFollowUps from '@/components/admin/AdminFollowUps';
 import { Button } from '@/components/ui/button';
-import { CalendarClock } from 'lucide-react';
+import { BarChart3, CalendarClock } from 'lucide-react';
+import AdminMetrics from '@/components/admin/AdminMetrics';
 
-type Tab = 'products' | 'contacts' | 'clients' | 'sales' | 'team' | 'agenda';
+type Tab = 'products' | 'contacts' | 'clients' | 'sales' | 'team' | 'agenda' | 'metrics';
 
 const emailSchema = z.string().email('Correo electrónico inválido');
 const passwordSchema = z.string().min(6, 'La contraseña debe tener al menos 6 caracteres');
@@ -335,6 +336,11 @@ const Admin = () => {
             <UserCog className="w-5 h-5" />
             Equipo
           </button>}
+          {isAdmin && <Button
+            variant={activeTab === 'metrics' ? 'secondary' : 'outline'}
+            className="h-auto border-2 border-secondary px-6 py-3"
+            onClick={() => setActiveTab('metrics')}
+          ><BarChart3 className="h-5 w-5" />Métricas</Button>}
         </div>
 
         {/* Content */}
@@ -344,6 +350,7 @@ const Admin = () => {
           {activeTab === 'sales' && <AdminSales canDelete={isAdmin} />}
           {activeTab === 'contacts' && <AdminContacts />}
           {activeTab === 'team' && <AdminTeam />}
+          {activeTab === 'metrics' && <AdminMetrics />}
           {activeTab === 'agenda' && <AdminFollowUps canDelete={isAdmin} />}
         </div>
       </div>
