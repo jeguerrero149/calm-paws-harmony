@@ -59,7 +59,7 @@ const calculateAge = (birthDate: string | null): string => {
   return `${years} años, ${months} meses`;
 };
 
-const AdminClients = () => {
+const AdminClients = ({ canDelete = false }: { canDelete?: boolean }) => {
   const { toast } = useToast();
   const [clients, setClients] = useState<Client[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -382,12 +382,12 @@ const AdminClients = () => {
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button
+                  {canDelete && <button
                     onClick={(e) => { e.stopPropagation(); handleDelete(client.id); }}
                     className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 rounded-lg text-red-500"
                   >
                     <Trash2 className="w-4 h-4" />
-                  </button>
+                  </button>}
                   {expandedClient === client.id ? (
                     <ChevronUp className="w-5 h-5" />
                   ) : (
@@ -588,13 +588,13 @@ const AdminClients = () => {
 
                 {dogs.map((dog, index) => (
                   <div key={index} className="bg-gray-50 dark:bg-gray-700 p-4 rounded-xl mb-3 relative">
-                    <button
+                    {(canDelete || !dog.id) && <button
                       type="button"
                       onClick={() => removeDog(index)}
                       className="absolute top-2 right-2 p-1 hover:bg-red-100 dark:hover:bg-red-900/30 rounded text-red-500"
                     >
                       <X className="w-4 h-4" />
-                    </button>
+                    </button>}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-xs font-medium mb-1">Nombre *</label>

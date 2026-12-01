@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { CalendarClock, Loader2, Mail, MessageCircle, Phone, Plus, Save, MapPin } from 'lucide-react';
+import { CalendarClock, Loader2, Mail, MessageCircle, Pencil, Phone, Plus, Save, MapPin } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
 import { useToast } from '@/hooks/use-toast';
@@ -30,6 +30,12 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState(initialForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
+  }, []);
   const sales = orders.filter(order => order.client_id === clientId);
 
   useEffect(() => {
@@ -84,17 +90,24 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
     setSaving(true);
     try {
       // The database replaces the author with the verified session identity.
-      const { error } = await supabase.from('client_interactions').insert({
-        client_id: clientId, channel: form.channel, outcome: form.outcome,
+      const values = {
+        channel: form.channel, outcome: form.outcome,
         occurred_at: parsed.data.occurred_at, notes: parsed.data.notes,
         next_follow_up_at: parsed.data.next_follow_up_at, order_id: parsed.data.order_id,
-        author_email: '',
-      });
-      if (error) throw error;
+      };
+      if (editingId) {
+        // Only the author's own rows can change; a blocked update returns no row.
+        const { data, error } = await supabase.from('client_interactions').update(values).eq('id', editingId).select('id');
+        if (error) throw error;
+        if (!data?.length) throw new Error('not allowed');
+      } else {
+        const { error } = await supabase.from('client_interactions').insert({ ...values, client_id: clientId, author_email: '' });
+        if (error) throw error;
+      }
       setPage(0);
       setRevision(previous => previous + 1);
       setOpen(false);
-      toast({ title: 'Gestión registrada' });
+      toast({ title: editingId ? 'Gestión corregida' : 'Gestión registrada' });
     } catch {
       setFormError('No se pudo guardar la gestión. Revisa tu acceso e intenta de nuevo.');
     } finally {
@@ -106,7 +119,7 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
     <section className="mt-6 border-t border-border pt-5 text-foreground" aria-label="Gestiones del cliente">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h4 className="font-bold">Gestiones</h4>
-        <Button variant="secondary" size="sm" onClick={() => { setForm(initialForm()); setFormError(''); setOpen(true); }}>
+        <Button variant="secondary" size="sm" onClick={() => { setEditingId(null); setForm(initialForm()); setFormError(''); setOpen(true); }}>
           <Plus /> Registrar gestión
         </Button>
       </div>
@@ -131,6 +144,22 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
                   <time dateTime={row.occurred_at} className="text-muted-foreground">{displayDate(row.occurred_at)}</time>
                 </div>
                 <p className="mt-1 break-all text-xs text-muted-foreground">{row.author_email}</p>
+                {row.created_by === userId && (
+                  <Button
+                    variant="ghost" size="sm" className="mt-1 h-7 px-2"
+                    onClick={() => {
+                      setEditingId(row.id);
+                      setForm({
+                        channel: row.channel, outcome: row.outcome, occurred_at: localDateTime(new Date(row.occurred_at)), notes: row.notes,
+                        next_follow_up_at: row.next_follow_up_at ? localDateTime(new Date(row.next_follow_up_at)) : '', order_id: row.order_id ?? 'none',
+                      });
+                      setFormError('');
+                      setOpen(true);
+                    }}
+                  >
+                    <Pencil /> Corregir
+                  </Button>
+                )}
                 {row.notes && <p className="mt-2 whitespace-pre-wrap break-words">{row.notes}</p>}
                 {row.order_id && <p className="mt-2 font-medium">Venta #{row.order_id.slice(0, 8).toUpperCase()}{order ? ` · ${formatPrice(order.total)}` : ''}</p>}
                 {row.outcome === 'sale_closed' && !row.order_id && <p className="mt-1 text-muted-foreground">Cierre declarado · sin venta relacionada</p>}
@@ -146,7 +175,7 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
       <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value); }}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto border-4 border-secondary text-foreground">
           <DialogHeader>
-            <DialogTitle>Registrar gestión</DialogTitle>
+            <DialogTitle>{editingId ? 'Corregir gestión' : 'Registrar gestión'}</DialogTitle>
             <DialogDescription className="break-words">{clientName}</DialogDescription>
           </DialogHeader>
           <form onSubmit={save} className="space-y-4">

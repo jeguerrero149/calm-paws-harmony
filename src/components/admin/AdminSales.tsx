@@ -51,7 +51,7 @@ interface Order {
   items: { product_id: string; quantity: number; price: number; dog_id: string | null }[];
 }
 
-const AdminSales = () => {
+const AdminSales = ({ canDelete = false }: { canDelete?: boolean }) => {
   const { toast } = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -522,7 +522,7 @@ const AdminSales = () => {
                       </button>
                     </div>
                   )}
-                  <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-600 flex justify-end">
+                  {canDelete && <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-600 flex justify-end">
                     <button
                       type="button"
                       onClick={() => setOrderToDelete(order)}
@@ -531,7 +531,7 @@ const AdminSales = () => {
                       <Trash2 className="w-4 h-4" />
                       Eliminar venta
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>

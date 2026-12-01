@@ -1,23 +1,30 @@
 import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Package, MessageSquare, LogOut, Mail, Lock, ArrowRight, Users, ShoppingCart } from 'lucide-react';
+import { Loader2, Package, MessageSquare, LogOut, Mail, Lock, ArrowRight, Users, ShoppingCart, UserCog } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { z } from 'zod';
 import AdminProducts from '@/components/admin/AdminProducts';
 import AdminContacts from '@/components/admin/AdminContacts';
 import AdminClients from '@/components/admin/AdminClients';
 import AdminSales from '@/components/admin/AdminSales';
+import AdminTeam from '@/components/admin/AdminTeam';
 
-type Tab = 'products' | 'contacts' | 'clients' | 'sales';
+type Tab = 'products' | 'contacts' | 'clients' | 'sales' | 'team';
 
 const emailSchema = z.string().email('Correo electrónico inválido');
 const passwordSchema = z.string().min(6, 'La contraseña debe tener al menos 6 caracteres');
 
 const Admin = () => {
   const { toast } = useToast();
-  const { user, isAdmin, loading, signIn, signOut } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>('products');
+  const { user, isAdmin, isStaff, loading, signIn, signOut } = useAuth();
+  const [selectedTab, setActiveTab] = useState<Tab>('products');
+  // Advisers only reach clients and sales.
+  const activeTab: Tab = isAdmin || selectedTab === 'sales' ? selectedTab : 'clients';
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
   
   // Login form state
   const [email, setEmail] = useState('');
@@ -178,15 +185,49 @@ const Admin = () => {
     );
   }
 
-  // Access denied for non-admin users
-  if (!isAdmin) {
+  // Invited people create their password before entering
+  if (user.user_metadata?.needs_password) {
+    const savePassword = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (newPassword.length < 8) {
+        setPasswordError('La contraseña debe tener al menos 8 caracteres.');
+        return;
+      }
+      setSavingPassword(true);
+      setPasswordError('');
+      const { error } = await supabase.auth.updateUser({ password: newPassword, data: { needs_password: false } });
+      if (error) setPasswordError('No se pudo guardar. Prueba con una contraseña más segura y poco común.');
+      setSavingPassword(false);
+    };
+    return (
+      <div className="min-h-screen pt-20 pb-16 flex items-center justify-center">
+        <form onSubmit={savePassword} className="w-full max-w-md mx-4 bg-white rounded-2xl p-8 border-4 border-black space-y-4">
+          <h1 className="font-display text-3xl font-bold text-center">Crea tu contraseña</h1>
+          <p className="text-gray-600 text-center text-sm">Te invitaron al equipo de FIL con {user.email}. Elige la contraseña con la que entrarás.</p>
+          <label htmlFor="new-password" className="block text-sm font-medium">Nueva contraseña</label>
+          <input
+            id="new-password" type="password" autoComplete="new-password" value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-pelambre-magenta"
+          />
+          {passwordError && <p role="alert" className="text-red-500 text-sm">{passwordError}</p>}
+          <button type="submit" disabled={savingPassword} className="w-full bg-pelambre-magenta text-pelambre-violet font-bold py-3 px-6 rounded-xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] disabled:opacity-70">
+            {savingPassword ? 'Guardando…' : 'Guardar y entrar'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  // Access denied for people outside the team
+  if (!isStaff) {
     return (
       <div className="min-h-screen pt-20 pb-16 flex items-center justify-center">
         <div className="text-center max-w-md mx-4">
           <div className="bg-yellow-100 dark:bg-yellow-900/30 p-6 rounded-2xl border-4 border-black mb-6">
             <h2 className="font-display text-2xl font-bold mb-2">Acceso Restringido</h2>
             <p className="text-gray-600 dark:text-gray-400">
-              Tu cuenta no tiene permisos de administrador. Contacta a un administrador para obtener acceso.
+              Tu cuenta no tiene acceso al panel. Contacta a un administrador para obtener acceso.
             </p>
           </div>
           <p className="text-sm text-gray-500 mb-4">
@@ -226,7 +267,7 @@ const Admin = () => {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-          <button
+          {isAdmin && <button
             onClick={() => setActiveTab('products')}
             className={cn(
               "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
@@ -237,7 +278,7 @@ const Admin = () => {
           >
             <Package className="w-5 h-5" />
             Productos
-          </button>
+          </button>}
           <button
             onClick={() => setActiveTab('clients')}
             className={cn(
@@ -262,7 +303,7 @@ const Admin = () => {
             <ShoppingCart className="w-5 h-5" />
             Ventas
           </button>
-          <button
+          {isAdmin && <button
             onClick={() => setActiveTab('contacts')}
             className={cn(
               "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
@@ -273,15 +314,28 @@ const Admin = () => {
           >
             <MessageSquare className="w-5 h-5" />
             Formulario
-          </button>
+          </button>}
+          {isAdmin && <button
+            onClick={() => setActiveTab('team')}
+            className={cn(
+              "flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all border-2 border-black whitespace-nowrap",
+              activeTab === 'team'
+                ? "bg-pelambre-violet text-white shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]"
+                : "bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700"
+            )}
+          >
+            <UserCog className="w-5 h-5" />
+            Equipo
+          </button>}
         </div>
 
         {/* Content */}
         <div className="bg-white dark:bg-gray-800 rounded-2xl border-4 border-black shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] p-6">
           {activeTab === 'products' && <AdminProducts />}
-          {activeTab === 'clients' && <AdminClients />}
-          {activeTab === 'sales' && <AdminSales />}
+          {activeTab === 'clients' && <AdminClients canDelete={isAdmin} />}
+          {activeTab === 'sales' && <AdminSales canDelete={isAdmin} />}
           {activeTab === 'contacts' && <AdminContacts />}
+          {activeTab === 'team' && <AdminTeam />}
         </div>
       </div>
     </div>

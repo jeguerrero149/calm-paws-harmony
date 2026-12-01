@@ -7,6 +7,7 @@ export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isStaff, setIsStaff] = useState(false);
 
   useEffect(() => {
     // Set up auth state listener FIRST
@@ -22,6 +23,7 @@ export function useAuth() {
           }, 0);
         } else {
           setIsAdmin(false);
+          setIsStaff(false);
         }
       }
     );
@@ -45,20 +47,22 @@ export function useAuth() {
       const { data, error } = await supabase
         .from('user_roles')
         .select('role')
-        .eq('user_id', userId)
-        .eq('role', 'admin')
-        .maybeSingle();
+        .eq('user_id', userId);
 
       if (error) {
         console.error('Error checking admin role:', error);
         setIsAdmin(false);
+        setIsStaff(false);
         return;
       }
 
-      setIsAdmin(!!data);
+      const roles = (data ?? []).map(row => row.role);
+      setIsAdmin(roles.includes('admin'));
+      setIsStaff(roles.includes('admin') || roles.includes('comercial'));
     } catch (err) {
       console.error('Error checking admin role:', err);
       setIsAdmin(false);
+      setIsStaff(false);
     }
   };
 
@@ -83,6 +87,7 @@ export function useAuth() {
       setUser(null);
       setSession(null);
       setIsAdmin(false);
+      setIsStaff(false);
     }
     return { error };
   };
@@ -92,6 +97,7 @@ export function useAuth() {
     session,
     loading,
     isAdmin,
+    isStaff,
     signIn,
     signUp,
     signOut
