@@ -7,3 +7,4 @@
 
 - Team access: roles live in `user_roles` (`admin`, `comercial`); RLS uses `public.is_staff()` for shared read/create/edit and `has_role(..., 'admin')` for deletes and admin-only data, so the UI only hides what the database already refuses.
 - Team membership is changed only through the `team` edge function (admin-verified, service role); the browser never writes `user_roles`, which prevents privilege escalation.
+- Follow-ups keep their current deadline and completion on the interaction separately from its original date; staff use a narrowly scoped RPC to manage shared pending follow-ups without changing historical notes or authors. Agenda day boundaries use America/Bogota, and the agenda reuses the existing client sheet and interaction form to avoid divergent workflows.

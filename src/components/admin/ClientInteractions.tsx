@@ -17,7 +17,7 @@ const channelIcons = { call: Phone, email: Mail, whatsapp: MessageCircle, visit:
 const displayDate = (date: string) => new Date(date).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
 const initialForm = () => ({ channel: 'call', outcome: 'interested', occurred_at: localDateTime(), notes: '', next_follow_up_at: '', order_id: 'none' });
 
-export default function ClientInteractions({ clientId, clientName, orders }: { clientId: string; clientName: string; orders: Sale[] }) {
+export default function ClientInteractions({ clientId, clientName, orders, initiallyOpen = false }: { clientId: string; clientName: string; orders: Sale[]; initiallyOpen?: boolean }) {
   const { toast } = useToast();
   const fieldId = useId();
   const [rows, setRows] = useState<Tables<'client_interactions'>[]>([]);
@@ -26,7 +26,7 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState(initialForm);
@@ -45,7 +45,7 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
       setLoadError(false);
       try {
         const { data, error } = await supabase.from('client_interactions')
-          .select('id, client_id, created_by, author_email, channel, outcome, occurred_at, notes, next_follow_up_at, order_id, created_at')
+          .select('id, client_id, created_by, author_email, channel, outcome, occurred_at, notes, next_follow_up_at, order_id, created_at, follow_up_due_at, follow_up_completed_at')
           .eq('client_id', clientId)
           .order('occurred_at', { ascending: false }).order('id', { ascending: false })
           .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
@@ -163,7 +163,8 @@ export default function ClientInteractions({ clientId, clientName, orders }: { c
                 {row.notes && <p className="mt-2 whitespace-pre-wrap break-words">{row.notes}</p>}
                 {row.order_id && <p className="mt-2 font-medium">Venta #{row.order_id.slice(0, 8).toUpperCase()}{order ? ` · ${formatPrice(order.total)}` : ''}</p>}
                 {row.outcome === 'sale_closed' && !row.order_id && <p className="mt-1 text-muted-foreground">Cierre declarado · sin venta relacionada</p>}
-                {row.next_follow_up_at && <p className="mt-2 flex items-start gap-2"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />Próximo seguimiento: {displayDate(row.next_follow_up_at)}</p>}
+                {row.next_follow_up_at && <p className="mt-2 flex items-start gap-2"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />Seguimiento original: {displayDate(row.next_follow_up_at)}</p>}
+                {row.follow_up_completed_at ? <p className="mt-1 text-muted-foreground">Seguimiento completado: {displayDate(row.follow_up_completed_at)}</p> : row.follow_up_due_at && <p className="mt-1 font-medium">Seguimiento pendiente: {displayDate(row.follow_up_due_at)}</p>}
               </li>
             );
           })}

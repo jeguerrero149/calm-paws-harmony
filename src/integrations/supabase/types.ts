@@ -59,6 +59,8 @@ export type Database = {
           client_id: string
           created_at: string
           created_by: string
+          follow_up_completed_at: string | null
+          follow_up_due_at: string | null
           id: string
           next_follow_up_at: string | null
           notes: string
@@ -72,6 +74,8 @@ export type Database = {
           client_id: string
           created_at?: string
           created_by?: string
+          follow_up_completed_at?: string | null
+          follow_up_due_at?: string | null
           id?: string
           next_follow_up_at?: string | null
           notes?: string
@@ -85,6 +89,8 @@ export type Database = {
           client_id?: string
           created_at?: string
           created_by?: string
+          follow_up_completed_at?: string | null
+          follow_up_due_at?: string | null
           id?: string
           next_follow_up_at?: string | null
           notes?: string
@@ -458,6 +464,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      client_follow_up_authors: {
+        Args: never
+        Returns: {
+          email: string
+          user_id: string
+        }[]
+      }
       create_checkout_order: {
         Args: {
           _address: string
@@ -480,6 +493,10 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      manage_client_follow_up: {
+        Args: { _complete?: boolean; _due_at?: string; _interaction_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "user" | "comercial"

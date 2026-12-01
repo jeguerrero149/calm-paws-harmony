@@ -59,13 +59,13 @@ const calculateAge = (birthDate: string | null): string => {
   return `${years} años, ${months} meses`;
 };
 
-const AdminClients = ({ canDelete = false }: { canDelete?: boolean }) => {
+const AdminClients = ({ canDelete = false, focusClientId, registerInteraction = false }: { canDelete?: boolean; focusClientId?: string; registerInteraction?: boolean }) => {
   const { toast } = useToast();
   const [clients, setClients] = useState<Client[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
-  const [expandedClient, setExpandedClient] = useState<string | null>(null);
+  const [expandedClient, setExpandedClient] = useState<string | null>(focusClientId ?? null);
   const [isSaving, setIsSaving] = useState(false);
   const [history, setHistory] = useState<HistoryOrder[]>([]);
   const [productInfo, setProductInfo] = useState<Record<string, { title: string; servings: number | null }>>({});
@@ -113,7 +113,7 @@ const AdminClients = ({ canDelete = false }: { canDelete?: boolean }) => {
         dogs: (dogsData || []).filter(dog => dog.client_id === client.id)
       }));
 
-      setClients(clientsWithDogs);
+      setClients(focusClientId ? clientsWithDogs.filter(client => client.id === focusClientId) : clientsWithDogs);
     } catch (error: any) {
       toast({
         title: 'Error',
@@ -341,13 +341,13 @@ const AdminClients = ({ canDelete = false }: { canDelete?: boolean }) => {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h2 className="font-display text-2xl font-bold">Clientes ({clients.length})</h2>
-        <button
+        {!focusClientId && <button
           onClick={() => openModal()}
           className="flex items-center gap-2 px-4 py-2 bg-pelambre-lemon text-black font-bold rounded-xl border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] transition-all"
         >
           <Plus className="w-5 h-5" />
           Nuevo Cliente
-        </button>
+        </button>}
       </div>
 
       {clients.length === 0 ? (
@@ -492,7 +492,7 @@ const AdminClients = ({ canDelete = false }: { canDelete?: boolean }) => {
                       </div>
                     );
                   })()}
-                  <ClientInteractions clientId={client.id} clientName={client.full_name} orders={history} />
+                  <ClientInteractions clientId={client.id} clientName={client.full_name} orders={history} initiallyOpen={registerInteraction} />
                 </div>
               )}
             </div>

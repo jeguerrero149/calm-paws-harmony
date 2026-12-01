@@ -10,8 +10,11 @@ import AdminContacts from '@/components/admin/AdminContacts';
 import AdminClients from '@/components/admin/AdminClients';
 import AdminSales from '@/components/admin/AdminSales';
 import AdminTeam from '@/components/admin/AdminTeam';
+import AdminFollowUps from '@/components/admin/AdminFollowUps';
+import { Button } from '@/components/ui/button';
+import { CalendarClock } from 'lucide-react';
 
-type Tab = 'products' | 'contacts' | 'clients' | 'sales' | 'team';
+type Tab = 'products' | 'contacts' | 'clients' | 'sales' | 'team' | 'agenda';
 
 const emailSchema = z.string().email('Correo electrónico inválido');
 const passwordSchema = z.string().min(6, 'La contraseña debe tener al menos 6 caracteres');
@@ -20,8 +23,8 @@ const Admin = () => {
   const { toast } = useToast();
   const { user, isAdmin, isStaff, loading, signIn, signOut } = useAuth();
   const [selectedTab, setActiveTab] = useState<Tab>('products');
-  // Advisers only reach clients and sales.
-  const activeTab: Tab = isAdmin || selectedTab === 'sales' ? selectedTab : 'clients';
+  // Advisers reach clients, sales and follow-ups; the database enforces team access.
+  const activeTab: Tab = isAdmin || selectedTab === 'sales' || selectedTab === 'agenda' ? selectedTab : 'clients';
   const [newPassword, setNewPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
@@ -267,6 +270,11 @@ const Admin = () => {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
+          <Button
+            variant={activeTab === 'agenda' ? 'secondary' : 'outline'}
+            className="h-auto border-2 border-secondary px-6 py-3"
+            onClick={() => setActiveTab('agenda')}
+          ><CalendarClock className="h-5 w-5" />Agenda</Button>
           {isAdmin && <button
             onClick={() => setActiveTab('products')}
             className={cn(
@@ -336,6 +344,7 @@ const Admin = () => {
           {activeTab === 'sales' && <AdminSales canDelete={isAdmin} />}
           {activeTab === 'contacts' && <AdminContacts />}
           {activeTab === 'team' && <AdminTeam />}
+          {activeTab === 'agenda' && <AdminFollowUps canDelete={isAdmin} />}
         </div>
       </div>
     </div>

@@ -64,6 +64,13 @@
       "when": 1796093328286,
       "tag": "0008_team_can_create_and_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796094367296,
+      "tag": "0009_client_follow_up_agenda",
+      "breakpoints": true
     }
   ]
 }
